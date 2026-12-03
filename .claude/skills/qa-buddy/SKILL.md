@@ -1,6 +1,6 @@
 ---
 name: qa-buddy
-description: Read test coverage, coverage gaps, and per-app backend "slices" from the local QA Buddy dashboard (http://localhost:3003). Use when asked how well an app, backend, or file is tested; which files, functions, or lines lack tests; what to test next; to draft coverage tickets; or to check slice coverage for a frontend app such as idinspect. Also use before writing unit tests for a file, to aim them at its uncovered functions and branches.
+description: Read test coverage, coverage gaps, per-app backend "slices", and known-bug tests (it.fails, it.failing, Playwright test.fail) from the local QA Buddy dashboard (http://localhost:3003). Use when asked how well an app, backend, or file is tested; which files, functions, or lines lack tests; what to test next; to draft coverage tickets; to check slice coverage for a frontend app such as idinspect; or to list, count, or plan fixes for known-bug (expected-failure) tests and their tickets. Also use before writing unit tests for a file, to aim them at its uncovered functions and branches.
 ---
 
 # QA Buddy
@@ -48,6 +48,13 @@ curl -s "$BASE/api/repositories/$REPO/coverage/file?path=<repository-relative pa
 curl -s "$BASE/api/repositories/$REPO/coverage/file?path=<repository-relative path>" | jq '.slices[] | {sliceName, backendDirectory, endpoints: [.handledEndpoints[] | "\(.httpMethod | ascii_upcase) \(.path)"]}'
 ```
 `handledEndpoints` lists the slice's endpoints whose handler is in this file; it is empty for files a slice reaches through imports (services, helpers), since slices record files per backend rather than per endpoint.
+
+**Known-bug tests** (tests written to fail until a bug is fixed; runners count them as passed, so run totals hide them):
+```bash
+curl -s "$BASE/api/repositories/$REPO/known-bugs" \
+  | jq '[.snapshots[] | .appName as $app | .tests[] | {app: $app, tickets: .ticketKeys, state, test: .name, at: "\(.filePath):\(.line)"}]'
+```
+`state` is `failing-as-expected` (bug still there), `now-passing` (the test passed, so the bug looks fixed: switch it to a plain `it`/`test`), `failed` (failing for another reason), `skipped`, or `not-run` (QA Buddy does not run Playwright, or no result matched). An empty `ticketKeys` means no ticket key was found in the title or the comment above the test. Each app's list comes from its latest GitHub-ref run (`resolvedSha`).
 
 **Trend over time:** `GET /api/repositories/$REPO/slices/history` (per slice) and `GET /api/repositories/$REPO/coverage/history` (per app). Each entry is one completed run.
 

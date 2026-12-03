@@ -45,6 +45,11 @@ export const apiEndpoints: ApiEndpoint[] = [
   { method: "DELETE", path: "/api/app-groups/:groupId", summary: "Delete an app group." },
 
   { method: "GET", path: "/api/repositories/:repositoryId/coverage", summary: "Current per-app coverage snapshots." },
+  {
+    method: "GET",
+    path: "/api/repositories/:repositoryId/known-bugs",
+    summary: "Per-app known-bug tests (it.fails, it.failing, Playwright test.fail) from each app's latest run of a GitHub ref: file, line, ticket keys, and whether the bug still fails as expected or now passes."
+  },
   { method: "GET", path: "/api/repositories/:repositoryId/coverage/history", summary: "Per-app coverage and test counts for every completed run." },
   {
     method: "GET",

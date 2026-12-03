@@ -337,6 +337,16 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   );
 
   app.get<{ Params: { repositoryId: string } }>(
+    "/api/repositories/:repositoryId/known-bugs",
+    async (request, reply) => {
+      if (!database.getRepository(request.params.repositoryId)) {
+        return reply.code(404).send({ error: "Repository not found" });
+      }
+      return { snapshots: database.listKnownBugSnapshots(request.params.repositoryId) };
+    }
+  );
+
+  app.get<{ Params: { repositoryId: string } }>(
     "/api/repositories/:repositoryId/coverage/history",
     async (request, reply) => {
       if (!database.getRepository(request.params.repositoryId)) {

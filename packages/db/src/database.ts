@@ -19,6 +19,8 @@ import type {
   CoverageSnapshot,
   CoverageSummary,
   FileSliceMembership,
+  KnownBugSnapshot,
+  KnownBugTest,
   Repository,
   RepositoryDetail,
   RepositoryInput,
@@ -376,6 +378,22 @@ const migrations = [
     version: 19,
     // Where each file's gaps are: uncovered line ranges, functions, and branches.
     sql: "ALTER TABLE coverage_files ADD COLUMN details_json TEXT;"
+  },
+  {
+    version: 20,
+    // Known-bug tests (it.fails and similar) per app, replaced on each run of a
+    // GitHub ref. run_id is not a foreign key so snapshots survive run pruning.
+    sql: `
+      CREATE TABLE known_bug_snapshots (
+        repository_id TEXT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
+        app_name TEXT NOT NULL,
+        run_id TEXT,
+        resolved_sha TEXT,
+        captured_at TEXT NOT NULL,
+        tests_json TEXT NOT NULL,
+        UNIQUE(repository_id, app_name COLLATE NOCASE)
+      );
+    `
   }
 ] as const;
 
@@ -452,6 +470,15 @@ interface AppGroupRow {
   app_names_json: string;
   created_at: string;
   updated_at: string;
+}
+
+interface KnownBugSnapshotRow {
+  repository_id: string;
+  app_name: string;
+  run_id: string | null;
+  resolved_sha: string | null;
+  captured_at: string;
+  tests_json: string;
 }
 
 interface CoverageSnapshotRow {
@@ -1249,6 +1276,39 @@ export class QaBuddyDatabase {
       fileCount: row.file_count,
       capturedAt: row.captured_at,
       summary: JSON.parse(row.summary_json) as CoverageSummary
+    }));
+  }
+
+  /** Replaces one app's known-bug tests. An empty list clears the app's entries. */
+  replaceKnownBugSnapshot(
+    repositoryId: string,
+    appName: string,
+    values: { runId: string | null; resolvedSha: string | null; tests: KnownBugTest[] }
+  ): void {
+    this.connection.transaction(() => {
+      this.connection
+        .prepare("DELETE FROM known_bug_snapshots WHERE repository_id = ? AND app_name = ? COLLATE NOCASE")
+        .run(repositoryId, appName);
+      this.connection
+        .prepare(`
+          INSERT INTO known_bug_snapshots(repository_id, app_name, run_id, resolved_sha, captured_at, tests_json)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `)
+        .run(repositoryId, appName, values.runId, values.resolvedSha, now(), JSON.stringify(values.tests));
+    })();
+  }
+
+  listKnownBugSnapshots(repositoryId: string): KnownBugSnapshot[] {
+    const rows = this.connection
+      .prepare("SELECT * FROM known_bug_snapshots WHERE repository_id = ? ORDER BY app_name COLLATE NOCASE ASC")
+      .all(repositoryId) as KnownBugSnapshotRow[];
+    return rows.map((row) => ({
+      repositoryId: row.repository_id,
+      appName: row.app_name,
+      runId: row.run_id,
+      resolvedSha: row.resolved_sha,
+      capturedAt: row.captured_at,
+      tests: JSON.parse(row.tests_json) as KnownBugTest[]
     }));
   }
 

@@ -44,10 +44,11 @@ function fakeDocker(onExec: () => void): Docker {
   } as unknown as Docker;
 }
 
-function makeLocalRepository(): void {
+function makeLocalRepository(files: Record<string, string> = {}): void {
   const repository = path.join(sourceRoot, "platform");
   mkdirSync(path.join(repository, "src"), { recursive: true });
   writeFileSync(path.join(repository, "src/index.js"), "export const value = 1;\n", "utf8");
+  for (const [file, contents] of Object.entries(files)) writeFileSync(path.join(repository, file), contents, "utf8");
   const env = {
     ...process.env,
     GIT_AUTHOR_NAME: "QA Buddy",
@@ -110,7 +111,6 @@ beforeEach(() => {
   directory = mkdtempSync(path.join(tmpdir(), "qa-buddy-notests-"));
   sourceRoot = mkdtempSync(path.join(tmpdir(), "qa-buddy-notests-src-"));
   database = new QaBuddyDatabase(path.join(directory, "test.sqlite"));
-  makeLocalRepository();
 });
 
 afterEach(async () => {
@@ -121,6 +121,8 @@ afterEach(async () => {
 });
 
 describe("a suite that reports no tests", () => {
+  beforeEach(() => makeLocalRepository());
+
   it("is skipped without failing the run and leaves no coverage snapshot", async () => {
     const repository = database.createRepository(repositoryInput);
     const run = database.createRun(repository.id, "main", undefined, true);
@@ -165,5 +167,34 @@ describe("a suite that reports no tests", () => {
 
     await waitFor(() => database.getRun(run.id)?.status === "failed", "the run to fail");
     expect(database.getRun(run.id)?.appRuns[0]?.status).toBe("failed");
+  });
+});
+
+describe("known-bug tests", () => {
+  it("are attached to the app's results, and a local working tree run leaves the snapshot alone", async () => {
+    makeLocalRepository({ "src/a.test.ts": "it.fails('keeps the filter (IDV-500)', () => {});\n" });
+    const repository = database.createRepository(repositoryInput);
+    const run = database.createRun(repository.id, "main", undefined, true);
+
+    // Runners report an expected failure that still fails as passed.
+    startWorker(() => {
+      const checkout = path.join(directory, "workspaces", run.id, "repo");
+      writeFileSync(
+        path.join(checkout, TEST_RESULTS_FILE_NAME),
+        JSON.stringify({
+          testResults: [
+            { name: "src/a.test.ts", status: "passed", assertionResults: [{ title: "keeps the filter (IDV-500)", status: "passed" }] }
+          ]
+        }),
+        "utf8"
+      );
+    });
+
+    await waitFor(() => database.getRun(run.id)?.finishedAt != null, "the run to finish");
+
+    expect(database.getRun(run.id)?.appRuns[0]?.testResults?.knownBugs).toMatchObject([
+      { filePath: "src/a.test.ts", line: 1, ticketKeys: ["IDV-500"], state: "failing-as-expected", matchedResults: 1 }
+    ]);
+    expect(database.listKnownBugSnapshots(repository.id)).toEqual([]);
   });
 });

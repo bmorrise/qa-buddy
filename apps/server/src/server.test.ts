@@ -197,6 +197,36 @@ describe("repository API", () => {
     expect(missing.statusCode).toBe(404);
   });
 
+  it("serves each app's known-bug tests, by id or repository name", async () => {
+    const created = await app.inject({ method: "POST", url: "/api/repositories", payload: input });
+    const repository = created.json().repository as { id: string; name: string };
+    database.replaceKnownBugSnapshot(repository.id, "Web", {
+      runId: "run-1",
+      resolvedSha: "abc123",
+      tests: [
+        {
+          filePath: "apps/web/src/a.test.ts",
+          line: 3,
+          runner: "vitest",
+          name: "keeps the filter (IDV-500)",
+          ancestorTitles: [],
+          ticketKeys: ["IDV-500"],
+          comment: null,
+          parameterized: false,
+          state: "failing-as-expected",
+          matchedResults: 1
+        }
+      ]
+    });
+
+    const byName = await app.inject({ method: "GET", url: `/api/repositories/${encodeURIComponent(repository.name)}/known-bugs` });
+    expect(byName.statusCode).toBe(200);
+    expect(byName.json().snapshots).toMatchObject([{ appName: "Web", resolvedSha: "abc123", tests: [{ ticketKeys: ["IDV-500"] }] }]);
+
+    const missing = await app.inject({ method: "GET", url: "/api/repositories/does-not-exist/known-bugs" });
+    expect(missing.statusCode).toBe(404);
+  });
+
   it("serves coverage history recorded from completed runs", async () => {
     const created = await app.inject({ method: "POST", url: "/api/repositories", payload: input });
     const repositoryId = created.json().repository.id as string;

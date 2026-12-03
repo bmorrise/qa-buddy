@@ -382,6 +382,35 @@ describe("QaBuddyDatabase", () => {
     expect(database.queryCoverageFiles(repository.id, { appName: "Web" }).total).toBe(1);
   });
 
+  it("keeps one known-bug list per app, replaced in place and removed with the repository", () => {
+    const repository = database.createRepository(input);
+    const knownBug = (name: string) => ({
+      filePath: "apps/web/src/a.test.ts",
+      line: 3,
+      runner: "vitest" as const,
+      name,
+      ancestorTitles: [],
+      ticketKeys: ["IDV-500"],
+      comment: null,
+      parameterized: false,
+      state: "failing-as-expected" as const,
+      matchedResults: 1
+    });
+    database.replaceKnownBugSnapshot(repository.id, "Web", { runId: "run-1", resolvedSha: "abc", tests: [knownBug("one"), knownBug("two")] });
+    database.replaceKnownBugSnapshot(repository.id, "API", { runId: "run-1", resolvedSha: "abc", tests: [] });
+
+    database.replaceKnownBugSnapshot(repository.id, "web", { runId: "run-2", resolvedSha: "def", tests: [knownBug("three")] });
+
+    const snapshots = database.listKnownBugSnapshots(repository.id);
+    expect(snapshots.map((snapshot) => [snapshot.appName, snapshot.resolvedSha, snapshot.tests.map((test) => test.name)])).toEqual([
+      ["API", "abc", []],
+      ["web", "def", ["three"]]
+    ]);
+
+    database.deleteRepository(repository.id);
+    expect(database.listKnownBugSnapshots(repository.id)).toEqual([]);
+  });
+
   it("ranks the weakest files first and treats zero-denominator files as unmeasured", () => {
     const repository = database.createRepository(input);
     seedSnapshot(repository.id);

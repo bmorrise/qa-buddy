@@ -22,6 +22,7 @@ import {
 } from "./git.js";
 import { RunLogger } from "./logger.js";
 import { ProcessError } from "./process.js";
+import { findKnownBugs } from "./known-bugs/index.js";
 import { executeSliceBuild } from "./slices/build.js";
 import { readTestResults } from "./test-results.js";
 import {
@@ -221,6 +222,49 @@ export class QaBuddyWorker {
     } catch (error) {
       logger.line(
         `Unable to update the ${appRun.name} coverage snapshot: ${error instanceof Error ? error.message : "unknown error"}`
+      );
+    }
+  }
+
+  /**
+   * Finds the app's known-bug tests (`it.fails`, `it.failing`, Playwright
+   * `test.fail`), which runners report as passed, and attaches them to the
+   * app's results. Like coverage, the repository's known-bug snapshot only
+   * takes runs of a GitHub ref. A scan failure is logged and never fails the app.
+   */
+  private recordKnownBugs(
+    run: RunDetail,
+    appRun: AppRun,
+    appRuns: AppRun[],
+    logger: RunLogger,
+    repositoryDirectory: string,
+    resolvedSha: string,
+    testResults: TestResults
+  ): void {
+    try {
+      const knownBugs = findKnownBugs(
+        repositoryDirectory,
+        appRun.workingDirectory,
+        appRuns.map((app) => app.workingDirectory),
+        testResults
+      );
+      testResults.knownBugs = knownBugs;
+      if (knownBugs.length > 0) {
+        const nowPassing = knownBugs.filter((test) => test.state === "now-passing").length;
+        logger.line(
+          `${appRun.name} known-bug tests: ${knownBugs.length}${nowPassing > 0 ? `, ${nowPassing} now passing (switch them to plain tests)` : ""}`
+        );
+      }
+      if (!run.useLocalWorkingTree) {
+        this.options.database.replaceKnownBugSnapshot(run.repositoryId, appRun.name, {
+          runId: run.id,
+          resolvedSha,
+          tests: knownBugs
+        });
+      }
+    } catch (error) {
+      logger.line(
+        `Unable to find ${appRun.name} known-bug tests: ${error instanceof Error ? error.message : "unknown error"}`
       );
     }
   }
@@ -466,6 +510,7 @@ export class QaBuddyWorker {
               logger.line(
                 `${appRun.name} test cases: ${testResults.passed} passed, ${testResults.failed} failed, ${testResults.skipped} skipped, ${testResults.todo} todo`
               );
+              this.recordKnownBugs(run, appRun, appRuns, logger, repositoryDirectory, source.resolvedSha, testResults);
             } else {
               testResultsError = "Structured Jest/Vitest test report was not produced";
             }

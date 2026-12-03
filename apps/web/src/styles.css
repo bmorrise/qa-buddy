@@ -792,3 +792,10 @@ details[open] > summary .slice-setup-title > svg { transform: rotate(90deg); }
 .worker-restart-banner-quiet { border-left-width: 1px; background: #fbf9f2; justify-content: flex-start; }
 .worker-restart-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 640px) { .worker-restart-banner { margin: 12px 16px 0; } }
+
+/* Known bugs */
+.known-bugs-table td { vertical-align: top; }
+.known-bug-group th { text-align: left; background: #f7f6fa; color: #615472; font-size: 12px; }
+.known-bug-group th .count-badge { margin-left: 8px; }
+.known-bug-keys code { display: inline-block; margin: 0 4px 4px 0; }
+.known-bug-comment { display: block; margin-top: 6px; max-width: 60ch; color: #756f7c; font-size: 11px; white-space: pre-wrap; }

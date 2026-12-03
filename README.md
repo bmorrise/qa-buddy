@@ -199,6 +199,21 @@ Coverage percentage identifies lines that never executed, not behaviour that was
 
 When a repository has slices, a **Slice** filter narrows the list to one slice's backend files. Slice pages link here with the filter already applied. **CSV** and **JSON** links download every file matching the current filters; see [Exporting files](#exporting-files).
 
+## Known bugs
+
+Tests written to fail until a bug is fixed (Vitest `it.fails`, Jest `it.failing`, Playwright `test.fail`) are reported as passed by their runners, so run totals count them as passes and nothing else shows how many there are. Open **Known bugs** from the repository page to see them across every app.
+
+While each app runs, QA Buddy scans its test files for these markers, including `it.fails.each`, `it.runIf(…).fails`, and a bare `test.fail()` inside a Playwright test. It reads ticket keys (such as `IDV-500`) from each test's title and from the comment directly above it, and matches each test to the run's results by file, describe path, and title. Each test then gets a state:
+
+- **Bug present**: the test still fails as expected.
+- **Looks fixed**: the test passed, so the runner failed it. Switch it to a plain `it`/`test`, and close or verify its ticket.
+- **Failing differently**: the runner failed it for some other reason.
+- **Skipped**, or **Not run** when no result matched. QA Buddy does not run Playwright suites, so their tests are always listed as not run.
+
+Filter by app, state, or whether a test has a ticket, search titles, paths, tickets and comments, and group by app, ticket, or file. A test with two ticket keys appears under both when grouped by ticket. **CSV** downloads the filtered list for planning.
+
+Like coverage, each app keeps one list, replaced by its next run of a GitHub ref; local working tree runs show their known bugs in the run's results but never replace the list. Apps that run without known-bug tests clear their entries. Ticket keys come from text, so a placeholder such as `IDV-TBD` counts as no ticket, and common look-alikes (`UTF-8`, `SHA-256`) are ignored.
+
 ## Slices: backend coverage by app
 
 A monorepo backend usually serves several frontends, so its overall coverage cannot tell you how well-tested any one app's backend is. A **slice** is the share of the backends that one frontend depends on, and QA Buddy measures and trends each one. Open **Slices** from the repository page.
@@ -309,6 +324,9 @@ curl -s "$BASE/api/repositories/$REPO/coverage/files/export?slice=idinspect&metr
 
 # One file's gaps.
 curl -s "$BASE/api/repositories/$REPO/coverage/file?path=apps/idp-api-service/src/user/user.service.ts" | jq '.file.details'
+
+# Known-bug tests that look fixed (the test now passes), with their tickets.
+curl -s "$BASE/api/repositories/$REPO/known-bugs" | jq '[.snapshots[] | .appName as $app | .tests[] | select(.state == "now-passing") | {app: $app, tickets: .ticketKeys, at: "\(.filePath):\(.line)"}]'
 
 # Which slices (frontend apps) include a file, and the slice endpoints handled in it.
 curl -s "$BASE/api/repositories/$REPO/coverage/file?path=apps/idp-api-service/src/user/user.service.ts" | jq '.slices'
