@@ -394,6 +394,10 @@ const migrations = [
         UNIQUE(repository_id, app_name COLLATE NOCASE)
       );
     `
+  },
+  {
+    version: 21,
+    sql: "ALTER TABLE repositories ADD COLUMN ticket_url_template TEXT;"
   }
 ] as const;
 
@@ -413,6 +417,7 @@ interface RepositoryRow {
   environment_allowlist_json: string;
   auto_detect: number;
   coverage_goal: number | null;
+  ticket_url_template: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -772,6 +777,7 @@ export class QaBuddyDatabase {
       environmentAllowlist: JSON.parse(row.environment_allowlist_json) as string[],
       autoDetect: row.auto_detect === 1,
       coverageGoal: row.coverage_goal,
+      ticketUrlTemplate: row.ticket_url_template,
       apps: this.appsForRepository(row.id),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -796,6 +802,7 @@ export class QaBuddyDatabase {
       environmentAllowlist: repository.environmentAllowlist,
       autoDetect: repository.autoDetect,
       coverageGoal: repository.coverageGoal,
+      ticketUrlTemplate: repository.ticketUrlTemplate,
       apps: repository.apps.map(({ id: _id, repositoryId: _repositoryId, position: _position, ...app }) => app)
     };
   }
@@ -859,8 +866,8 @@ export class QaBuddyDatabase {
           INSERT INTO repositories(
             id, name, github_url, default_ref, local_path, additional_workspaces_json, excluded_workspaces_json,
             runner_image, setup_command, build_command, test_worker_limit, timeout_minutes, environment_allowlist_json,
-            auto_detect, coverage_goal, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            auto_detect, coverage_goal, ticket_url_template, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `)
         .run(
           id,
@@ -878,6 +885,7 @@ export class QaBuddyDatabase {
           JSON.stringify(input.environmentAllowlist),
           input.autoDetect ? 1 : 0,
           input.coverageGoal ?? null,
+          input.ticketUrlTemplate ?? null,
           timestamp,
           timestamp
         );
@@ -896,7 +904,7 @@ export class QaBuddyDatabase {
             name = ?, github_url = ?, default_ref = ?, local_path = ?, additional_workspaces_json = ?,
             excluded_workspaces_json = ?, runner_image = ?, setup_command = ?,
             build_command = ?, test_worker_limit = ?, timeout_minutes = ?, environment_allowlist_json = ?, auto_detect = ?,
-            coverage_goal = ?, updated_at = ?
+            coverage_goal = ?, ticket_url_template = ?, updated_at = ?
           WHERE id = ?
         `)
         .run(
@@ -914,6 +922,7 @@ export class QaBuddyDatabase {
           JSON.stringify(input.environmentAllowlist),
           input.autoDetect ? 1 : 0,
           input.coverageGoal ?? null,
+          input.ticketUrlTemplate ?? null,
           timestamp,
           id
         );

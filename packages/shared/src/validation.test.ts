@@ -127,6 +127,26 @@ describe("repository validation", () => {
     expect(repositoryInputSchema.safeParse({ ...base, coverageGoal: 101 }).success).toBe(false);
   });
 
+  it("accepts an optional ticket link that says where the key goes", () => {
+    const base = {
+      name: "Platform",
+      githubUrl: "https://github.com/example/platform",
+      defaultRef: "main",
+      runnerImage: "node:22-bookworm",
+      autoDetect: true
+    };
+    const parse = (ticketUrlTemplate: unknown) => repositoryInputSchema.safeParse({ ...base, ticketUrlTemplate });
+
+    const unset = repositoryInputSchema.safeParse(base);
+    expect(unset.success && unset.data.ticketUrlTemplate).toBeNull();
+    const blank = parse("  ");
+    expect(blank.success && blank.data.ticketUrlTemplate).toBeNull();
+    const jira = parse(" https://example.atlassian.net/browse/{key} ");
+    expect(jira.success && jira.data.ticketUrlTemplate).toBe("https://example.atlassian.net/browse/{key}");
+    expect(parse("https://example.atlassian.net/browse/").success).toBe(false);
+    expect(parse("javascript:alert('{key}')").success).toBe(false);
+  });
+
   it("validates optional per-run app selections", () => {
     expect(runRequestSchema.safeParse({ ref: "main", apps: ["Web", "API"] }).success).toBe(true);
     expect(runRequestSchema.safeParse({ apps: [] }).success).toBe(false);

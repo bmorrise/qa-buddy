@@ -58,6 +58,11 @@ export interface RepositoryInput {
    * and group. Null when no goal is set.
    */
   coverageGoal?: number | null;
+  /**
+   * Link for a ticket key found in a known-bug test, with `{key}` where the key
+   * goes, e.g. `https://example.atlassian.net/browse/{key}`. Null for plain text.
+   */
+  ticketUrlTemplate?: string | null;
   apps: AppInput[];
 }
 
@@ -327,6 +332,7 @@ export interface Repository {
   environmentAllowlist: string[];
   autoDetect: boolean;
   coverageGoal: number | null;
+  ticketUrlTemplate: string | null;
   apps: AppConfiguration[];
   createdAt: string;
   updatedAt: string;

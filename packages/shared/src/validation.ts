@@ -127,6 +127,17 @@ export const repositoryInputSchema = z
       .default([]),
     autoDetect: z.boolean().default(false),
     coverageGoal: z.number().min(1, "Coverage goal must be between 1 and 100").max(100, "Coverage goal must be between 1 and 100").nullable().default(null),
+    ticketUrlTemplate: z
+      .string()
+      .trim()
+      .max(500)
+      .nullable()
+      .default(null)
+      .transform((value) => value || null)
+      .refine(
+        (value) => value === null || (/^https?:\/\/\S+$/.test(value) && value.includes("{key}")),
+        "Ticket link must be an http(s) URL containing {key}, e.g. https://example.atlassian.net/browse/{key}"
+      ),
     apps: z.array(appInputSchema).max(50).default([])
   })
   .superRefine((value, context) => {

@@ -27,6 +27,7 @@ const initialValue: RepositoryInput = {
   environmentAllowlist: [],
   autoDetect: false,
   coverageGoal: null,
+  ticketUrlTemplate: null,
   apps: [emptyApp()]
 };
 
@@ -60,6 +61,7 @@ export function RepositoryFormPage() {
           environmentAllowlist: repository.environmentAllowlist,
           autoDetect: repository.autoDetect,
           coverageGoal: repository.coverageGoal,
+          ticketUrlTemplate: repository.ticketUrlTemplate,
           apps: repository.apps.map(({ id: _id, repositoryId: _repositoryId, position: _position, ...app }) => app)
         });
         setEnvironmentNames(repository.environmentAllowlist.join(", "));
@@ -236,6 +238,16 @@ export function RepositoryFormPage() {
                 onChange={(event) => setValue({ ...value, coverageGoal: event.target.value === "" ? null : Number(event.target.value) })}
               />
               <small>Drawn as a target line on every coverage trend chart. Leave blank for none.</small>
+            </label>
+            <label>
+              <span>Ticket link</span>
+              <input
+                type="url"
+                placeholder="https://example.atlassian.net/browse/{key}"
+                value={value.ticketUrlTemplate ?? ""}
+                onChange={(event) => setValue({ ...value, ticketUrlTemplate: event.target.value || null })}
+              />
+              <small>Turns ticket keys on the Known bugs page into links. <code>{"{key}"}</code> is replaced by the key, such as IDV-500.</small>
             </label>
             <label>
               <span>Test workers per app</span>

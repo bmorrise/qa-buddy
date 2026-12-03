@@ -58,6 +58,15 @@ function groupsOf(rows: Row[], groupBy: GroupBy): Array<{ key: string; rows: Row
   return [...groups.entries()].sort(([left], [right]) => compare(left, right)).map(([key, grouped]) => ({ key, rows: grouped }));
 }
 
+function TicketKey({ ticketKey, template }: { ticketKey: string; template: string | null }) {
+  if (!template) return <code>{ticketKey}</code>;
+  return (
+    <a href={template.replaceAll("{key}", encodeURIComponent(ticketKey))} target="_blank" rel="noreferrer">
+      <code>{ticketKey}</code>
+    </a>
+  );
+}
+
 function csvCell(value: string | number) {
   const text = String(value);
   return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
@@ -254,7 +263,13 @@ export function KnownBugsPage() {
                       {groupBy !== "none" && (
                         <tr className="known-bug-group">
                           <th colSpan={columnCount} scope="rowgroup">
-                            {groupBy === "file" ? <code>{group.key}</code> : group.key}
+                            {groupBy === "file" ? (
+                              <code>{group.key}</code>
+                            ) : groupBy === "ticket" && group.key !== NO_TICKET ? (
+                              <TicketKey ticketKey={group.key} template={repository.ticketUrlTemplate} />
+                            ) : (
+                              group.key
+                            )}
                             <span className="count-badge">{group.rows.length}</span>
                           </th>
                         </tr>
@@ -267,7 +282,11 @@ export function KnownBugsPage() {
                             {row.comment && <span className="known-bug-comment">{row.comment}</span>}
                           </td>
                           <td className="known-bug-keys">
-                            {row.ticketKeys.length > 0 ? row.ticketKeys.map((key) => <code key={key}>{key}</code>) : <span className="metric-empty">None</span>}
+                            {row.ticketKeys.length > 0 ? (
+                              row.ticketKeys.map((key) => <TicketKey key={key} ticketKey={key} template={repository.ticketUrlTemplate} />)
+                            ) : (
+                              <span className="metric-empty">None</span>
+                            )}
                           </td>
                           <td>
                             <span className={`status status-${stateTones[row.state]}`} title={stateHelp[row.state]}>{stateLabels[row.state]}</span>

@@ -563,6 +563,12 @@ describe("QaBuddyDatabase", () => {
     expect(() => database.updateAppGroup(other.id, { name: "Nightly" })).toThrow("already exists");
   });
 
+  it("stores an optional ticket link on the repository", () => {
+    const repository = database.createRepository({ ...input, ticketUrlTemplate: "https://example.atlassian.net/browse/{key}" });
+    expect(repository.ticketUrlTemplate).toBe("https://example.atlassian.net/browse/{key}");
+    expect(database.updateRepository(repository.id, { ...input, ticketUrlTemplate: null })?.ticketUrlTemplate).toBeNull();
+  });
+
   it("stores an optional coverage goal on the repository", () => {
     const repository = database.createRepository(input);
     expect(repository.coverageGoal).toBeNull();

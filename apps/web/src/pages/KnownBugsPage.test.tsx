@@ -41,13 +41,13 @@ const defaultSnapshots = [
   snapshot("console", [])
 ];
 
-function renderPage(snapshots: KnownBugSnapshot[] = defaultSnapshots) {
+function renderPage(snapshots: KnownBugSnapshot[] = defaultSnapshots, ticketUrlTemplate: string | null = null) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const body = String(input).endsWith("/known-bugs")
         ? { snapshots }
-        : { repository: { id: repositoryId, name: "Platform", runs: [], selectableApps: [] } };
+        : { repository: { id: repositoryId, name: "Platform", runs: [], selectableApps: [], ticketUrlTemplate } };
       return { ok: true, status: 200, json: async () => body } as Response;
     })
   );
@@ -113,6 +113,26 @@ describe("known bugs page", () => {
     await user.type(screen.getByLabelText("Search"), "idi-9");
     expect(screen.getByText("keeps the filter")).toBeTruthy();
     expect(screen.queryByText("saves the picked day")).toBeNull();
+  });
+
+  it("links ticket keys when the repository has a ticket link, and shows plain keys otherwise", async () => {
+    const user = renderPage(defaultSnapshots, "https://example.atlassian.net/browse/{key}");
+    await screen.findByText("saves the picked day");
+
+    expect(screen.getAllByRole("link", { name: "IDV-505" }).map((link) => link.getAttribute("href"))).toEqual([
+      "https://example.atlassian.net/browse/IDV-505"
+    ]);
+    await user.selectOptions(screen.getByLabelText("Group by"), "ticket");
+    expect(within(screen.getAllByRole("rowheader")[0]!).getByRole("link", { name: "IDI-9" }).getAttribute("href")).toBe(
+      "https://example.atlassian.net/browse/IDI-9"
+    );
+    expect(within(screen.getAllByRole("rowheader")[3]!).queryByRole("link")).toBeNull();
+
+    cleanup();
+    renderPage();
+    await screen.findByText("saves the picked day");
+    expect(screen.queryByRole("link", { name: "IDV-505" })).toBeNull();
+    expect(screen.getByText("IDV-505")).toBeTruthy();
   });
 
   it("downloads the filtered tests as CSV", async () => {
